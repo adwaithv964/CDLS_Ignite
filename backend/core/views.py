@@ -321,30 +321,52 @@ MAINTENANCE_FILE = os.path.join(settings.BASE_DIR, 'maintenance.json')
 @authentication_classes([])
 @permission_classes([permissions.AllowAny])
 def maintenance_settings_mongo(request):
-    # Using local JSON storage to guarantee 100% uptime for maintenance controls,
-    # completely bypassing potential MongoDB connection/timeout issues.
+    """
+    Stores maintenance settings in MongoDB ('site_settings' collection, _id='maintenance')
+    so it persists cleanly on serverless hosts (Vercel/read-only filesystem).
+    Falls back to local maintenance.json when MongoDB is unavailable.
+    """
+    default_payload = {
+        "pages": {"home": False, "events": False, "members": False, "community": False, "cdls": False},
+        "message": "We're currently upgrading this section to serve you better. We'll be back soon!"
+    }
+    db = get_db()
+
     if request.method == 'GET':
+        if db is not None:
+            try:
+                doc = db.site_settings.find_one({"_id": "maintenance"})
+                if doc:
+                    doc.pop("_id", None)
+                    return Response(doc, status=status.HTTP_200_OK)
+            except Exception:
+                pass
         try:
             if os.path.exists(MAINTENANCE_FILE):
                 with open(MAINTENANCE_FILE, 'r') as f:
-                    data = json.load(f)
-                return Response(data, status=status.HTTP_200_OK)
-            else:
-                return Response({
-                    "pages": {"home": False, "events": False, "members": False, "community": False, "cdls": False},
-                    "message": "We're currently upgrading this section to serve you better. We'll be back soon!"
-                }, status=status.HTTP_200_OK)
+                    return Response(json.load(f), status=status.HTTP_200_OK)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-            
+        return Response(default_payload, status=status.HTTP_200_OK)
+
     elif request.method == 'POST':
+        payload = {
+            "pages": request.data.get("pages", {}),
+            "message": request.data.get("message", default_payload["message"]),
+        }
+        if db is not None:
+            try:
+                db.site_settings.update_one(
+                    {"_id": "maintenance"},
+                    {"$set": payload},
+                    upsert=True,
+                )
+                return Response({"message": "Maintenance settings updated"}, status=status.HTTP_200_OK)
+            except Exception:
+                pass
         try:
-            data = request.data
             with open(MAINTENANCE_FILE, 'w') as f:
-                json.dump({
-                    "pages": data.get("pages", {}), 
-                    "message": data.get("message", "We're currently upgrading this section to serve you better. We'll be back soon!")
-                }, f)
+                json.dump(payload, f)
             return Response({"message": "Maintenance settings updated"}, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
