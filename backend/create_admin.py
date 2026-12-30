@@ -1,5 +1,13 @@
 import os
+import sys
+
 import django
+
+# Without ADMIN_PASSWORD the existing admin login is left as it is.
+password = os.environ.get("ADMIN_PASSWORD")
+if not password:
+    print("SKIPPED: ADMIN_PASSWORD is not set, admin account unchanged")
+    sys.exit(0)
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'cdls_ignite_backend.settings')
 django.setup()
@@ -10,7 +18,6 @@ from django.contrib.auth.hashers import make_password
 try:
     User = get_user_model()
     email = 'admin@cdls.com'
-    password = 'cdlskerala2025'
     username = 'admin'
 
     # Check if admin user already exists
@@ -24,7 +31,7 @@ try:
             password=password,
             full_name='Admin User',
         )
-        print(f"SUCCESS: Created superuser '{email}' with password '{password}'")
+        print(f"SUCCESS: Created superuser '{email}'")
     else:
         # User already exists.
         # Use queryset .update() instead of instance .save() to avoid the
@@ -33,7 +40,7 @@ try:
         hashed = make_password(password)
         updated = User.objects.filter(email=email).update(password=hashed)
         if updated:
-            print(f"SUCCESS: Reset password for '{email}' to '{password}'")
+            print(f"SUCCESS: Updated password for '{email}'")
         else:
             print(f"WARNING: filter().update() affected 0 rows for '{email}'")
 
