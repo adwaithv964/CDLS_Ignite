@@ -32,7 +32,8 @@ load_dotenv(BASE_DIR.parent / '.env')
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-2+6qkvg!gd^tr9yi5wq39$7o6xb$ni^rxgau6op#40fdu!79h2')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+# Debug pages expose settings, so they are always off on Vercel.
+DEBUG = os.environ.get('DEBUG', 'True') == 'True' and not os.environ.get('VERCEL')
 
 ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '').split(',') if os.environ.get('ALLOWED_HOSTS') else ['*']
 
@@ -112,7 +113,8 @@ WSGI_APPLICATION = 'cdls_ignite_backend.wsgi.application'
 # Use USE_LOCAL_DB=True in .env to switch to SQLite (e.g. when VPN blocks Atlas)
 # Production (Render) always uses MongoDB Atlas via MONGO_URI.
 
-_use_local = os.environ.get('USE_LOCAL_DB', 'False') == 'True'
+# SQLite has no writable or persistent disk on Vercel, so it is never used there.
+_use_local = os.environ.get('USE_LOCAL_DB', 'False') == 'True' and not os.environ.get('VERCEL')
 _mongo_uri  = os.environ.get('MONGO_URI')
 
 if _use_local or not _mongo_uri:

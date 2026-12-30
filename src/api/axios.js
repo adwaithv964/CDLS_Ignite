@@ -2,7 +2,8 @@ import axios from 'axios';
 
 const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 const devBaseUrl = 'http://localhost:8000/api';
-const prodBaseUrl = import.meta.env.VITE_API_URL;
+// Accepts the backend address with or without a trailing slash or /api.
+const prodBaseUrl = `${(import.meta.env.VITE_API_URL || '').replace(/\/+$/, '').replace(/\/api$/, '')}/api`;
 
 // Render free tier can take 30-60 seconds for cold starts.
 // Keep the timeout generous enough to survive a full wake-up cycle.
